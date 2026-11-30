@@ -72,19 +72,20 @@ if uploaded_file and st.button(
           except Exception:
             pass
 
-      # 2. 우리 학원 배경 워터마크 삽입 (문제 글씨 뒤편에 대각선으로 은은하게)
+      # 2. 우리 학원 배경 워터마크 삽입 (중앙에 연한 회색으로 글씨 뒤편 배치)
       if add_academy_watermark:
-        center_x = r.width / 2
-        center_y = r.height / 2
-        # 연한 회색 (0.9, 0.9, 0.9)으로 45도 회전 삽입 (글씨 뒤쪽: overlay=False)
+        wm_text = academy
+        wm_font_size = 42 * scale
+        # 대략적인 중앙 좌표 계산
+        wm_x = (r.width / 2) - (len(wm_text) * wm_font_size * 0.45)
+        wm_y = r.height / 2
         page.insert_text(
-            fitz.Point(center_x - (160 * scale), center_y + (80 * scale)),
-            academy,
-            fontsize=50 * scale,
+            fitz.Point(wm_x, wm_y),
+            wm_text,
+            fontsize=wm_font_size,
             fontfile=font_path,
-            color=(0.91, 0.91, 0.91),
-            rotate=45,
-            overlay=False,
+            color=(0.91, 0.91, 0.91),  # 아주 연한 회색
+            overlay=False,  # 문제 글씨 뒤편에 배치
         )
 
       # 3. 상단 / 하단 기존 영역 마스킹 (깨끗한 흰색 덮기)
