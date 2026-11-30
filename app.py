@@ -7,7 +7,7 @@ import streamlit as st
 st.set_page_config(page_title="수학을 집어 삼키다", page_icon="📐")
 
 st.title("📐 수학을 집어 삼키다")
-st.caption("기출문제 시험지 학원 양식 자동 변환기")
+st.caption("기출문제 시험지 학원 전용 양식 자동 변환기")
 
 
 # 한글 폰트(나눔고딕) 다운로드 및 캐싱
@@ -23,9 +23,9 @@ def get_korean_font():
 font_path = get_korean_font()
 
 # -------------------------------------------------------------
-# 1. 메인 화면 입력창
+# 1. 메인 화면 설정
 # -------------------------------------------------------------
-st.markdown("#### 📝 시험 정보 입력")
+st.markdown("#### 📝 시험 및 학원 정보")
 col1, col2 = st.columns(2)
 with col1:
   exam_sub = st.text_input(
@@ -36,10 +36,12 @@ with col2:
 
 col_opt1, col_opt2 = st.columns(2)
 with col_opt1:
-  remove_watermark = st.checkbox("배경 워터마크 자동 제거", value=True)
+  add_academy_watermark = st.checkbox(
+      "🛡️ '수학을 집어 삼키다' 배경 워터마크 넣기", value=True
+  )
 with col_opt2:
-  clean_first_page_box = st.checkbox(
-      "1페이지 대형 타이틀 박스 가리기", value=False
+  remove_old_watermark = st.checkbox(
+      "🧹 기존 타 학원 워터마크 지우기", value=True
   )
 
 with st.expander("🏫 기본 학원 정보 (필요 시 수정)"):
@@ -55,32 +57,40 @@ uploaded_file = st.file_uploader("PDF 파일을 선택하세요", type=["pdf"])
 if uploaded_file and st.button(
     "🚀 '수학을 집어 삼키다' 양식으로 변환하기", type="primary"
 ):
-  with st.spinner("기출문제를 '수학을 집어 삼키다' 양식으로 변환 중..."):
+  with st.spinner("학원 로고와 워터마크를 입히는 중..."):
     doc = fitz.open(stream=uploaded_file.read(), filetype="pdf")
 
     for i, page in enumerate(doc):
       r = page.rect
       scale = 1.3 if r.height > 1000 else 1.0
 
-      # 배경 워터마크 이미지 제거 옵션
-      if remove_watermark:
-        img_list = page.get_images(full=True)
-        for img in img_list:
-          xref = img[0]
+      # 1. 기존 워터마크 이미지 객체 제거 (옵션 선택 시)
+      if remove_old_watermark:
+        for img in page.get_images(full=True):
           try:
-            page.delete_image(xref)
+            page.delete_image(img[0])
           except Exception:
             pass
 
-      # 마스킹 높이 설정
-      if i == 0 and clean_first_page_box:
-        top_mask_h = 245 * scale if r.height > 1000 else 180
-      else:
-        top_mask_h = 105 * scale if r.height > 1000 else 70
+      # 2. 우리 학원 배경 워터마크 삽입 (문제 글씨 뒤편에 대각선으로 은은하게)
+      if add_academy_watermark:
+        center_x = r.width / 2
+        center_y = r.height / 2
+        # 연한 회색 (0.9, 0.9, 0.9)으로 45도 회전 삽입 (글씨 뒤쪽: overlay=False)
+        page.insert_text(
+            fitz.Point(center_x - (160 * scale), center_y + (80 * scale)),
+            academy,
+            fontsize=50 * scale,
+            fontfile=font_path,
+            color=(0.91, 0.91, 0.91),
+            rotate=45,
+            overlay=False,
+        )
 
+      # 3. 상단 / 하단 기존 영역 마스킹 (깨끗한 흰색 덮기)
+      top_mask_h = 105 * scale if r.height > 1000 else 70
       bottom_mask_h = 100 * scale if r.height > 1000 else 55
 
-      # 1. 상단 / 하단 기존 영역 마스킹 (깨끗한 흰색 덮기)
       page.draw_rect(
           fitz.Rect(0, 0, r.width, top_mask_h),
           color=(1, 1, 1),
@@ -94,7 +104,7 @@ if uploaded_file and st.button(
           overlay=True,
       )
 
-      # 2. 상단 좌측: 학원 로고 및 연락처
+      # 4. 상단 좌측: 학원 로고 및 연락처
       page.insert_text(
           fitz.Point(36 * scale, 32 * scale),
           academy,
@@ -112,7 +122,7 @@ if uploaded_file and st.button(
           overlay=True,
       )
 
-      # 3. 상단 우측: 시험 정보 및 학원명
+      # 5. 상단 우측: 시험 정보 및 학원명
       right_x = r.width - (320 * scale)
       page.insert_text(
           fitz.Point(right_x, 32 * scale),
@@ -131,7 +141,7 @@ if uploaded_file and st.button(
           overlay=True,
       )
 
-      # 상단 구분선
+      # 상단 가로 구분선
       page.draw_line(
           fitz.Point(36 * scale, 65 * scale),
           fitz.Point(r.width - (36 * scale), 65 * scale),
@@ -140,7 +150,7 @@ if uploaded_file and st.button(
           overlay=True,
       )
 
-      # 4. 하단 저작권 띠지 & 구분선
+      # 6. 하단 저작권 띠지 & 구분선
       page.draw_line(
           fitz.Point(36 * scale, r.height - (45 * scale)),
           fitz.Point(r.width - (36 * scale), r.height - (45 * scale)),
@@ -165,7 +175,7 @@ if uploaded_file and st.button(
           overlay=True,
       )
 
-    # 실시간 1페이지 미리보기 생성
+    # 1페이지 미리보기 생성
     pix = doc[0].get_pixmap(dpi=150)
     preview_img = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
 
@@ -176,7 +186,9 @@ if uploaded_file and st.button(
 
   # 1페이지 화면 미리보기
   st.markdown("#### 👁️ 변환 결과 1페이지 미리보기")
-  st.image(preview_img, caption="1페이지 변환 결과")
+  st.image(
+      preview_img, caption="1페이지 변환 결과 (학원 로고 및 배경 워터마크 적용)"
+  )
 
   # 다운로드 버튼
   clean_name = f"{exam_sub}_{academy}.pdf".replace(" ", "_").replace("·", "_")
