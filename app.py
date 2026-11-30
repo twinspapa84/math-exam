@@ -1,4 +1,3 @@
-python
 import io
 import fitz  # PyMuPDF
 import numpy as np
